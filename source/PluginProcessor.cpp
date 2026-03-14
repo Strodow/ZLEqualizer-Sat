@@ -33,6 +33,7 @@ PluginProcessor::PluginProcessor() :
         filter_attachments_[i] = std::make_unique<zlp::FilterAttach>(*this, parameters_, controller_, i);
         filter_dynamic_attachments_[i] = std::make_unique<zlp::FilterDynamicAttach>(*this, parameters_, controller_, i);
         filter_side_attachments_[i] = std::make_unique<zlp::FilterSideAttach>(*this, parameters_, controller_, i);
+        saturation_attachments_[i] = std::make_unique<zlp::SaturationAttach>(*this, parameters_, controller_, i);
     }
 }
 

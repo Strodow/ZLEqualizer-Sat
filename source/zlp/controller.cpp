@@ -38,6 +38,7 @@ namespace zlp {
         }
 
         for (size_t i = 0; i < kBandNum; ++i) {
+            waveshapers_[i].prepare(sample_rate, max_num_samples);
             dynamic_side_handlers_[i].prepare(sample_rate, 41. / 1000.);
             tdf_filters_[i].prepare(sample_rate, 2, max_num_samples);
             tdf_filters_[i].getFilter().updateParas(filter_paras_[i]);
@@ -118,6 +119,7 @@ namespace zlp {
         if (to_update_output_.exchange(false, std::memory_order::acquire)) {
             prepareOutput();
         }
+        prepareSaturationParameters();
     }
 
     void Controller::prepareStatus() {
@@ -717,6 +719,19 @@ namespace zlp {
 
     template void Controller::process<false>(std::array<double*, 2>, std::array<double*, 2>, size_t);
 
+    void Controller::prepareSaturationParameters() {
+        for (size_t i = 0; i < kBandNum; ++i) {
+            if (sat_update_[i].exchange(false, std::memory_order::acquire)) {
+                c_sat_on_[i] = sat_on_[i].load(std::memory_order::relaxed);
+                auto type = static_cast<zldsp::saturation::Type>(sat_type_[i].load(std::memory_order::relaxed));
+                auto drive = sat_drive_[i].load(std::memory_order::relaxed);
+                auto mix = sat_mix_[i].load(std::memory_order::relaxed);
+                auto dc_filter = sat_dc_filter_[i].load(std::memory_order::relaxed);
+                waveshapers_[i].setParameters(type, drive, mix, dc_filter);
+            }
+        }
+    }
+
     void Controller::handleAsyncUpdate() {
         p_ref_.setLatencySamples(correction_latency_.load(std::memory_order::relaxed)
             + delay_latency_.load(std::memory_order::relaxed));
@@ -878,6 +893,11 @@ namespace zlp {
         dynamic_filters[i].template processDynamic<bypass, dynamic_on, dynamic_bypass>(
             main_pointers, side_copy_pointers_,
             num_samples);
+
+        if (!bypass && c_sat_on_[i]) {
+            waveshapers_[i].process(main_pointers, num_samples);
+        }
+
         if constexpr (dynamic_on) {
             if constexpr (dynamic_bypass) {
                 current_gains_[i].store(dynamic_side_handlers_[i].getBaseGain(), std::memory_order::relaxed);

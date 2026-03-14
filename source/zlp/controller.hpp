@@ -36,6 +36,7 @@
 #include "../dsp/gain/gain.hpp"
 
 #include "../dsp/delay/integer_delay.hpp"
+#include "../dsp/saturation/saturation.hpp"
 
 namespace zlp {
     template <typename T, std::size_t N, typename... Args, std::size_t... I>
@@ -149,6 +150,36 @@ namespace zlp {
             dynamic_rms_mix_[idx].store(rms_mix, std::memory_order::relaxed);
             dynamic_rms_mix_update_[idx].store(true, std::memory_order::relaxed);
             dynamic_extra_update_[idx].store(true, std::memory_order::release);
+            to_update_.store(true, std::memory_order::release);
+        }
+
+        void setSatON(const size_t idx, const bool sat_on) {
+            sat_on_[idx].store(sat_on, std::memory_order::relaxed);
+            sat_update_[idx].store(true, std::memory_order::release);
+            to_update_.store(true, std::memory_order::release);
+        }
+
+        void setSatType(const size_t idx, const size_t sat_type) {
+            sat_type_[idx].store(sat_type, std::memory_order::relaxed);
+            sat_update_[idx].store(true, std::memory_order::release);
+            to_update_.store(true, std::memory_order::release);
+        }
+
+        void setSatDrive(const size_t idx, const double sat_drive) {
+            sat_drive_[idx].store(sat_drive, std::memory_order::relaxed);
+            sat_update_[idx].store(true, std::memory_order::release);
+            to_update_.store(true, std::memory_order::release);
+        }
+
+        void setSatMix(const size_t idx, const double sat_mix) {
+            sat_mix_[idx].store(sat_mix, std::memory_order::relaxed);
+            sat_update_[idx].store(true, std::memory_order::release);
+            to_update_.store(true, std::memory_order::release);
+        }
+
+        void setSatDCFilter(const size_t idx, const bool dc_filter) {
+            sat_dc_filter_[idx].store(dc_filter, std::memory_order::relaxed);
+            sat_update_[idx].store(true, std::memory_order::release);
             to_update_.store(true, std::memory_order::release);
         }
 
@@ -365,6 +396,17 @@ namespace zlp {
         std::array<std::atomic<double>, kBandNum> dynamic_rms_length_{};
         std::array<std::atomic<bool>, kBandNum> dynamic_rms_mix_update_{};
         std::array<std::atomic<double>, kBandNum> dynamic_rms_mix_{};
+
+        // saturation flags and parameters
+        std::array<std::atomic<bool>, kBandNum> sat_on_{};
+        std::array<bool, kBandNum> c_sat_on_{};
+        std::array<std::atomic<size_t>, kBandNum> sat_type_{};
+        std::array<std::atomic<double>, kBandNum> sat_drive_{};
+        std::array<std::atomic<double>, kBandNum> sat_mix_{};
+        std::array<std::atomic<bool>, kBandNum> sat_dc_filter_{};
+        std::array<std::atomic<bool>, kBandNum> sat_update_{};
+        std::array<zldsp::saturation::Waveshaper<double>, kBandNum> waveshapers_{};
+
         // histogram for dynamic auto-threshold
         double hist_unit_decay_{1.0}, slow_hist_unit_decay_{1.0};
         std::array<double, 3> hist_percentiles_{0.1, 0.5, 0.9};
@@ -448,6 +490,8 @@ namespace zlp {
         void prepareOutput();
 
         void prepareDynamicParameters();
+
+        void prepareSaturationParameters();
 
         void handleAsyncUpdate() override;
 
