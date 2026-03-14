@@ -38,13 +38,13 @@ These should be added inside the main loop for `kBandNum` bands.
    - Attach knobs for `Drive`, buttons for `DC Filter`, and a combo box or visual selector for `Saturation Type`.
 
 ## 3. Implementation Steps
-1. **State:** Define the new parameters in `zlp_definitions.hpp` and make sure they save/load correctly.
-2. **DSP Basics:** Write the base `Waveshaper` class and implement a few basic algorithms (Soft clip, Hard clip). Include a simple DC blocking filter.
-3. **Integration (DSP):** Insert the `Waveshaper` into the audio processing callback for each band, respecting the `Drive` and `Mix` parameters.
-4. **UI Structure:** Modify the band selection panel to accommodate the new Saturation controls (knobs, toggles, combobox for type).
+1. ~~**State:** Define the new parameters in `zlp_definitions.hpp` and make sure they save/load correctly.~~ (Done: Added `PSatON`, `PSatType`, `PSatDrive`, `PSatMix`, `PSatDCFilter` to layout)
+2. ~~**DSP Basics:** Write the base `Waveshaper` class and implement a few basic algorithms (Soft clip, Hard clip). Include a simple DC blocking filter.~~ (Done: Created `Waveshaper` in `source/dsp/saturation/saturation.hpp` with Soft, Hard, Convex, Asymmetric, Concave, and Foldback types, along with DC blocker).
+3. **Integration (DSP):** Insert the `Waveshaper` into the audio processing callback for each band, respecting the `Drive` and `Mix` parameters. (Pending: Needs to be integrated into `zldsp::EQFilter` or similar per-band chain. Oversampling considerations still need to be addressed).
+4. **UI Structure:** Modify the band selection panel to accommodate the new Saturation controls (knobs, toggles, combobox for type). (Pending: Attach these to `AudioProcessorValueTreeState` in UI setup).
 5. **UI Visualization:** Implement the visual graph that draws the currently selected shaping curve.
 6. **Testing:** Verify that the non-linear processing does not cause excessive aliasing (consider if oversampling is needed, though ZLEqualizer might already have an oversampling mechanism). Check performance using SIMD.
-7. **Expansion:** Add more complex shapes (Foldback, Asymmetric, Convex) referencing standard transfer functions.
+7. ~~**Expansion:** Add more complex shapes (Foldback, Asymmetric, Convex) referencing standard transfer functions.~~ (Done: Base shapes added, but can be further refined).
 
 ## 4. Notes on DSP Aliasing
 Non-linear waveshaping generates higher-order harmonics which can bounce back from the Nyquist frequency as aliasing. Since this is per-band, multiple saturation stages in series can compound this issue. We should investigate if the existing oversampling module (`source/dsp/over_sample`) can be leveraged around the non-linear stages or if it's already wrapping the entire EQ chain.

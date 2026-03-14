@@ -531,6 +531,46 @@ namespace zlp {
         static constexpr auto kDefaultV = 0.707f;
     };
 
+    class PSatON : public BoolParameters<PSatON> {
+    public:
+        static constexpr auto kID = "sat_on";
+        static constexpr auto kName = "Saturation ON";
+        static constexpr auto kDefaultV = false;
+    };
+
+    class PSatType : public ChoiceParameters<PSatType> {
+    public:
+        static constexpr auto kID = "sat_type";
+        static constexpr auto kName = "Saturation Type";
+        inline static const auto kChoices = juce::StringArray{
+            "Soft", "Hard", "Convex", "Asymmetric", "Concave", "Foldback"
+        };
+        static constexpr int kDefaultI = 0;
+    };
+
+    class PSatDrive : public FloatParameters<PSatDrive> {
+    public:
+        static constexpr auto kID = "sat_drive";
+        static constexpr auto kName = "Saturation Drive (dB)";
+        inline static const auto kRange = juce::NormalisableRange<float>(0.f, 36.f, 0.1f);
+        static constexpr auto kDefaultV = 0.f;
+    };
+
+    class PSatMix : public FloatParameters<PSatMix> {
+    public:
+        static constexpr auto kID = "sat_mix";
+        static constexpr auto kName = "Saturation Mix (%)";
+        inline static const auto kRange = juce::NormalisableRange<float>(0.f, 100.f, 0.1f);
+        static constexpr auto kDefaultV = 100.f;
+    };
+
+    class PSatDCFilter : public BoolParameters<PSatDCFilter> {
+    public:
+        static constexpr auto kID = "sat_dc_filter";
+        static constexpr auto kName = "Saturation DC Filter";
+        static constexpr auto kDefaultV = true;
+    };
+
     inline juce::AudioProcessorValueTreeState::ParameterLayout getParameterLayout() {
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
         layout.add(PFilterStructure::get(), PExtSide::get(), PBypass::get(),
@@ -552,7 +592,10 @@ namespace zlp {
                        PThreshold::get(suffix), PKneeW::get(suffix), PAttack::get(suffix), PRelease::get(suffix),
                        PDynamicRMSLength::get(suffix), PDynamicRMSMix::get(suffix), PDynamicSmooth::get(suffix),
                        PSideFilterType::get(suffix), PSideOrder::get(suffix),
-                       PSideFreq::get(suffix), PSideQ::get(suffix));
+                       PSideFreq::get(suffix), PSideQ::get(suffix),
+                       PSatON::get(suffix), PSatType::get(suffix),
+                       PSatDrive::get(suffix), PSatMix::get(suffix),
+                       PSatDCFilter::get(suffix));
         }
         return layout;
     }
