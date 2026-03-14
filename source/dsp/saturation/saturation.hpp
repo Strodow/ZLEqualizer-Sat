@@ -1,0 +1,132 @@
+// Copyright (C) 2025 - zsliu98
+// This file is part of ZLEqualizer
+//
+// ZLEqualizer is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License Version 3 as published by the Free Software Foundation.
+//
+// ZLEqualizer is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License along with ZLEqualizer. If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+
+#include <kfr/all.hpp>
+#include <vector>
+#include <cmath>
+
+namespace zldsp {
+namespace saturation {
+
+    enum class Type {
+        Soft,
+        Hard,
+        Convex,
+        Asymmetric,
+        Concave,
+        Foldback
+    };
+
+    template <typename FloatType>
+    class Waveshaper {
+    public:
+        Waveshaper() = default;
+        ~Waveshaper() = default;
+
+        void prepare(double sampleRate, int maximumExpectedSamplesPerBlock) {
+            std::ignore = sampleRate;
+            std::ignore = maximumExpectedSamplesPerBlock;
+            reset();
+        }
+
+        void reset() {
+            m_dcBlockerState = 0.0;
+            m_prevX = 0.0;
+            m_prevY = 0.0;
+        }
+
+        void setParameters(Type type, FloatType drive_dB, FloatType mix_percent, bool dcFilter) {
+            m_type = type;
+            m_driveGain = std::pow(FloatType(10.0), drive_dB / FloatType(20.0));
+            // Compensate output to keep perceived volume roughly similar
+            m_makeupGain = FloatType(1.0) / std::sqrt(m_driveGain);
+            m_mix = mix_percent / FloatType(100.0);
+            m_dcFilterEnabled = dcFilter;
+        }
+
+        template <size_t N>
+        kfr::vec<FloatType, N> process(const kfr::vec<FloatType, N>& input) {
+            kfr::vec<FloatType, N> driven = input * m_driveGain;
+            kfr::vec<FloatType, N> shaped;
+
+            switch (m_type) {
+                case Type::Soft:
+                    // Simple soft clip: tanh
+                    shaped = kfr::tanh(driven);
+                    break;
+                case Type::Hard:
+                    // Hard clip
+                    shaped = kfr::clamp(driven, FloatType(-1.0), FloatType(1.0));
+                    break;
+                case Type::Convex:
+                    // x / (1 + |x|)
+                    shaped = driven / (FloatType(1.0) + kfr::abs(driven));
+                    break;
+                case Type::Asymmetric:
+                    // Asymmetric distortion (e.g., tube-like)
+                    // x > 0: x / (1+x), x < 0: soft clip or just linear
+                    {
+                        auto positive = driven > FloatType(0);
+                        auto pos_shape = driven / (FloatType(1.0) + driven);
+                        auto neg_shape = kfr::tanh(driven);
+                        shaped = kfr::select(positive, pos_shape, neg_shape);
+                    }
+                    break;
+                case Type::Concave:
+                    // Sign-preserving square root or similar for heavy squash
+                    shaped = kfr::sign(driven) * kfr::sqrt(kfr::abs(driven));
+                    break;
+                case Type::Foldback:
+                    // Simple foldback using sin
+                    shaped = kfr::sin(driven);
+                    break;
+                default:
+                    shaped = driven;
+                    break;
+            }
+
+            // Apply makeup gain
+            shaped = shaped * m_makeupGain;
+
+            // DC Blocker (1-pole highpass)
+            // y[n] = x[n] - x[n-1] + R * y[n-1]
+            // We implement this serially for the vector block if enabled
+            if (m_dcFilterEnabled) {
+                for (size_t i = 0; i < N; ++i) {
+                    FloatType x = shaped[i];
+                    FloatType y = x - m_prevX + m_R * m_prevY;
+                    m_prevX = x;
+                    m_prevY = y;
+                    shaped[i] = y;
+                }
+            }
+
+            // Mix
+            kfr::vec<FloatType, N> result = input * (FloatType(1.0) - m_mix) + shaped * m_mix;
+            return result;
+        }
+
+    private:
+        Type m_type{Type::Soft};
+        FloatType m_driveGain{1.0};
+        FloatType m_makeupGain{1.0};
+        FloatType m_mix{1.0};
+        bool m_dcFilterEnabled{true};
+
+        // DC Blocker state (R ~ 0.995 for approx 20Hz cutoff at 44.1kHz)
+        FloatType m_dcBlockerState{0.0};
+        FloatType m_prevX{0.0};
+        FloatType m_prevY{0.0};
+        const FloatType m_R{0.995f};
+    };
+
+} // namespace saturation
+} // namespace zldsp
