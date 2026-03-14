@@ -83,6 +83,7 @@ private:
     std::array<std::unique_ptr<zlp::FilterAttach>, zlp::kBandNum> filter_attachments_;
     std::array<std::unique_ptr<zlp::FilterDynamicAttach>, zlp::kBandNum> filter_dynamic_attachments_;
     std::array<std::unique_ptr<zlp::FilterSideAttach>, zlp::kBandNum> filter_side_attachments_;
+    std::array<std::unique_ptr<zlp::SaturationAttach>, zlp::kBandNum> saturation_attachments_;
     zlp::ChoreAttach chore_attachment_;
     zlp::AnalyzerAttach analyzer_attachment_;
 

@@ -40,8 +40,8 @@ These should be added inside the main loop for `kBandNum` bands.
 ## 3. Implementation Steps
 1. ~~**State:** Define the new parameters in `zlp_definitions.hpp` and make sure they save/load correctly.~~ (Done: Added `PSatON`, `PSatType`, `PSatDrive`, `PSatMix`, `PSatDCFilter` to layout)
 2. ~~**DSP Basics:** Write the base `Waveshaper` class and implement a few basic algorithms (Soft clip, Hard clip). Include a simple DC blocking filter.~~ (Done: Created `Waveshaper` in `source/dsp/saturation/saturation.hpp` with Soft, Hard, Convex, Asymmetric, Concave, and Foldback types, along with DC blocker).
-3. **Integration (DSP):** Insert the `Waveshaper` into the audio processing callback for each band, respecting the `Drive` and `Mix` parameters. (Pending: Needs to be integrated into `zldsp::EQFilter` or similar per-band chain. Oversampling considerations still need to be addressed).
-4. **UI Structure:** Modify the band selection panel to accommodate the new Saturation controls (knobs, toggles, combobox for type). (Pending: Attach these to `AudioProcessorValueTreeState` in UI setup).
+3. ~~**Integration (DSP):** Insert the `Waveshaper` into the audio processing callback for each band, respecting the `Drive` and `Mix` parameters.~~ (Done: Added `Waveshaper` to `zlp::Controller` logic. Evaluated inside `processOneBandDynamic` directly after the dynamic filters step, applying per-band saturation. Also created `SaturationAttach` class to bind UI APVTS params to the controller).
+4. **UI Structure:** Modify the band selection panel to accommodate the new Saturation controls (knobs, toggles, combobox for type). (Pending: Attach UI components to the APVTS).
 5. **UI Visualization:** Implement the visual graph that draws the currently selected shaping curve.
 6. **Testing:** Verify that the non-linear processing does not cause excessive aliasing (consider if oversampling is needed, though ZLEqualizer might already have an oversampling mechanism). Check performance using SIMD.
 7. ~~**Expansion:** Add more complex shapes (Foldback, Asymmetric, Convex) referencing standard transfer functions.~~ (Done: Base shapes added, but can be further refined).
