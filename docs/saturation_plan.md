@@ -43,8 +43,41 @@ These should be added inside the main loop for `kBandNum` bands.
 3. ~~**Integration (DSP):** Insert the `Waveshaper` into the audio processing callback for each band, respecting the `Drive` and `Mix` parameters.~~ (Done: Added `Waveshaper` to `zlp::Controller` logic. Evaluated inside `processOneBandDynamic` directly after the dynamic filters step, applying per-band saturation. Also created `SaturationAttach` class to bind UI APVTS params to the controller).
 4. ~~**UI Structure:** Modify the band selection panel to accommodate the new Saturation controls (knobs, toggles, combobox for type).~~ (Done: Implemented `SaturationControlPanel` and added `kSaturationPanel` flag. Hooked it up to `ControlPanel` and added a toggle button to `SubLeftControlPanel`.)
 5. ~~**UI Visualization:** Implement the visual graph that draws the currently selected shaping curve.~~ (Done: Added `SaturationCurveDisplay` to `SaturationControlPanel` which graphs the transfer function `y = f(x)` using the `Waveshaper` processing function).
-6. **Testing:** Verify that the non-linear processing does not cause excessive aliasing (consider if oversampling is needed, though ZLEqualizer might already have an oversampling mechanism). Check performance using SIMD.
+6. **Testing:** Verify that the non-linear processing does not cause excessive aliasing (consider if oversampling is needed, see notes below). Check performance using SIMD.
 7. ~~**Expansion:** Add more complex shapes (Foldback, Asymmetric, Convex) referencing standard transfer functions.~~ (Done: Base shapes added, but can be further refined).
 
-## 4. Notes on DSP Aliasing
-Non-linear waveshaping generates higher-order harmonics which can bounce back from the Nyquist frequency as aliasing. Since this is per-band, multiple saturation stages in series can compound this issue. We should investigate if the existing oversampling module (`source/dsp/over_sample`) can be leveraged around the non-linear stages or if it's already wrapping the entire EQ chain.
+## 4. Notes on DSP Aliasing & Oversampling
+Non-linear waveshaping generates higher-order harmonics which can bounce back from the Nyquist frequency as aliasing. Since this is per-band, multiple saturation stages in series can compound this issue.
+
+**Investigation Findings:**
+* The codebase contains an oversampling module (`source/dsp/over_sample/over_sample.hpp` and `over_sample_stage.hpp`) that provides an `OverSampler` class with `upsample` and `downsample` methods.
+* However, a global search reveals that **this oversampling module is not currently used anywhere in the processing chain** (not in `PluginProcessor.cpp` or `zlp::Controller`). It appears to be an unused or perhaps unintegrated feature.
+* Because the whole EQ chain is not currently wrapped in oversampling, the new saturation module we added runs at the base sample rate and is susceptible to aliasing.
+* **Next Steps for Aliasing:** To properly mitigate aliasing for the per-band saturation, we have two primary options:
+  1. Wrap the entire processing chain in the `zldsp::oversample::OverSampler`.
+  2. Wrap *only* the nonlinear saturation step per-band. Given it's a per-band effect inside the main EQ loop, this might be computationally heavy or require significant changes to `zlp::Controller`.
+
+Since the oversampling classes already exist and seem complete (supporting multi-stage halfband filtering), the logical next step would be to figure out the best place to instantiate the `OverSampler` and apply it.
+
+## 5. Build Instructions
+
+### Dependencies
+* **Clang:** `AppleClang 16+` or `LLVM/Clang 17+`
+* **CMake:** Minimum 3.25
+* **Ninja**
+* **Linux Specific:** `sudo apt-get update && sudo apt install libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype-dev libfontconfig1-dev libwebkit2gtk-4.1-dev libglu1-mesa-dev`
+
+### Compilation
+1. Initialize the submodules if you haven't already:
+   ```bash
+   git submodule update --init --recursive
+   ```
+2. Configure the CMake project. Adjust `KFR_ARCHS` based on your CPU (`sse2;avx;avx2` for x86_64, `neon64` for ARM). Optionally set `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++` if your default compiler is GCC.
+   ```bash
+   cmake -B Builds -G Ninja -DCMAKE_BUILD_TYPE=Release -DKFR_ENABLE_MULTIARCH=ON -DKFR_ARCHS="sse2;avx;avx2" -DZL_JUCE_FORMATS="VST3;LV2" -DZL_EQ_BAND_NUM=24 .
+   ```
+3. Build the project:
+   ```bash
+   cmake --build Builds --config Release
+   ```
+4. The plugins will be placed in `Builds/ZLEqualizer_artefacts/Release`.
