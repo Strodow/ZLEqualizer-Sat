@@ -78,5 +78,9 @@ namespace zlpanel {
         const std::unique_ptr<juce::Drawable> dynamic_drawable_;
         zlgui::button::ClickButton dynamic_button_;
         std::unique_ptr<zlgui::attachment::ButtonAttachment<true>> dynamic_attachment_;
+
+        const std::unique_ptr<juce::Drawable> saturation_drawable_;
+        zlgui::button::ClickButton saturation_button_;
+        std::unique_ptr<zlgui::attachment::ButtonAttachment<true>> saturation_attachment_;
     };
 }
