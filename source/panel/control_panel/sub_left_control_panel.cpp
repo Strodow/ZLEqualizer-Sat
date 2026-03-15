@@ -49,7 +49,10 @@ namespace zlpanel {
         dynamic_drawable_(juce::Drawable::createFromImageData(BinaryData::dynamic_svg,
                                                               BinaryData::dynamic_svgSize)),
         dynamic_button_(base, dynamic_drawable_.get(), dynamic_drawable_.get(),
-                        tooltip_helper.getToolTipText(multilingual::kBandDynamic)) {
+                        tooltip_helper.getToolTipText(multilingual::kBandDynamic)),
+        saturation_drawable_(juce::Drawable::createFromImageData(BinaryData::dline_s_svg,
+                                                                 BinaryData::dline_s_svgSize)), // using dline_s.svg for now as saturation icon
+        saturation_button_(base, saturation_drawable_.get(), saturation_drawable_.get(), "Saturation") {
         control_background_.setBufferedToImage(true);
         addAndMakeVisible(control_background_);
 
@@ -139,6 +142,16 @@ namespace zlpanel {
             }
         };
 
+        saturation_button_.setImageAlpha(.5f, .75f, 1.f, 1.f);
+        saturation_button_.setBufferedToImage(true);
+        addAndMakeVisible(saturation_button_);
+        saturation_button_.getButton().onClick = [this]() {
+            if (const auto c_band = base_.getSelectedBand(); c_band < zlp::kBandNum) {
+                updateValue(p_ref_.parameters_.getParameter(zlp::PSatON::kID + std::to_string(c_band)),
+                            saturation_button_.getToggleState() ? 1.f : 0.f);
+            }
+        };
+
         setInterceptsMouseClicks(false, true);
     }
 
@@ -183,11 +196,14 @@ namespace zlpanel {
         left_button_.setBounds(top_bound.removeFromLeft(arrow_width));
         left_button_.getButton().setEdgeIndent(static_cast<int>(std::round(base_.getFontSize() * .165f)));
 
+        saturation_button_.setBounds(bound.removeFromRight(button_height));
+        saturation_button_.getButton().setEdgeIndent(static_cast<int>(std::round(base_.getFontSize() * .165f)));
+        bound.removeFromRight(padding);
         dynamic_button_.setBounds(bound.removeFromRight(button_height));
         dynamic_button_.getButton().setEdgeIndent(static_cast<int>(std::round(base_.getFontSize() * .165f)));
         bound.removeFromRight(padding);
         q_slider_.setBounds(bound.removeFromRight(slider_width));
-        bound.removeFromRight(2 * slider_width + 3 * padding);
+        bound.removeFromRight(2 * slider_width + 2 * padding - button_height);
 
         const auto h_padding = (bound.getHeight() - 3 * box_height) / 3;
         stereo_box_.setBounds(bound.removeFromBottom(box_height));
@@ -225,6 +241,9 @@ namespace zlpanel {
             dynamic_attachment_ = std::make_unique<zlgui::attachment::ButtonAttachment<true>>(
                 dynamic_button_.getButton(), p_ref_.parameters_, zlp::PDynamicON::kID + band_s, updater_,
                 juce::dontSendNotification);
+            saturation_attachment_ = std::make_unique<zlgui::attachment::ButtonAttachment<true>>(
+                saturation_button_.getButton(), p_ref_.parameters_, zlp::PSatON::kID + band_s, updater_,
+                juce::dontSendNotification);
             band_label_.setText(band_s, juce::dontSendNotification);
             filter_status_ptr_ = p_ref_.parameters_.getRawParameterValue(zlp::PFilterStatus::kID + band_s);
         } else {
@@ -233,6 +252,7 @@ namespace zlpanel {
             stereo_attachment_.reset();
             q_attachment_.reset();
             dynamic_attachment_.reset();
+            saturation_attachment_.reset();
             band_label_.setText("", juce::dontSendNotification);
             filter_status_ptr_ = nullptr;
         }
@@ -249,7 +269,11 @@ namespace zlpanel {
         if (!f && dynamic_button_.getToggleState()) {
             dynamic_button_.getButton().setToggleState(false, juce::sendNotificationSync);
         }
+        if (!f && saturation_button_.getToggleState()) {
+            saturation_button_.getButton().setToggleState(false, juce::sendNotificationSync);
+        }
         dynamic_button_.setInterceptsMouseClicks(false, f);
+        saturation_button_.setInterceptsMouseClicks(false, f);
         gain_label_.setAlpha(f ? 1.f : .5f);
     }
 }

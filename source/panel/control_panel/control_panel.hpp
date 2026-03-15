@@ -13,6 +13,7 @@
 #include "right_control_panel.hpp"
 #include "match_control_panel.hpp"
 #include "side_loudness_display_panel.hpp"
+#include "saturation_control_panel.hpp"
 
 namespace zlpanel {
     class ControlPanel final : public juce::Component,
@@ -44,18 +45,22 @@ namespace zlpanel {
         juce::Component mouse_event_eater_;
         LeftControlPanel left_control_panel_;
         RightControlPanel right_control_panel_;
+        SaturationControlPanel saturation_control_panel_;
         SideLoudnessDisplayPanel side_loudness_display_panel_;
         MatchControlPanel match_control_panel_;
 
         std::atomic<float>* dynamic_on_ptr_{nullptr};
         bool c_dynamic_on_{false};
 
+        std::atomic<float>* saturation_on_ptr_{nullptr};
+        bool c_saturation_on_{false};
+
         juce::Rectangle<int> mouse_center_bound_{};
         juce::Rectangle<int> mouse_full_bound_{};
         juce::Rectangle<int> left_bound_{};
         juce::Rectangle<int> center_bound_{};
 
-        void changeLeftRightBound(bool dynamic_on);
+        void changeLeftRightBound(bool dynamic_on, bool saturation_on);
 
         void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& property) override;
     };

@@ -83,7 +83,7 @@ namespace saturation {
                             break;
                         }
                         case Type::Concave:
-                            shaped = kfr::sign(driven) * kfr::sqrt(kfr::abs(driven));
+                            shaped = kfr::select(driven > FloatType(0), FloatType(1.0), FloatType(-1.0)) * kfr::sqrt(kfr::abs(driven));
                             break;
                         case Type::Foldback:
                             shaped = kfr::sin(driven);
@@ -141,7 +141,7 @@ namespace saturation {
                     break;
                 case Type::Concave:
                     // Sign-preserving square root or similar for heavy squash
-                    shaped = kfr::sign(driven) * kfr::sqrt(kfr::abs(driven));
+                    shaped = kfr::select(driven > FloatType(0), FloatType(1.0), FloatType(-1.0)) * kfr::sqrt(kfr::abs(driven));
                     break;
                 case Type::Foldback:
                     // Simple foldback using sin
@@ -158,12 +158,14 @@ namespace saturation {
             // DC Blocker (1-pole highpass)
             // y[n] = x[n] - x[n-1] + R * y[n-1]
             // We implement this serially for the vector block if enabled
+            // Note: In vec process, we just apply it for the first channel's state as a simplification,
+            // or we might skip it if we assume vec process is for single samples/graphs.
             if (m_dcFilterEnabled) {
                 for (size_t i = 0; i < N; ++i) {
                     FloatType x = shaped[i];
-                    FloatType y = x - m_prevX + m_R * m_prevY;
-                    m_prevX = x;
-                    m_prevY = y;
+                    FloatType y = x - m_prevX[0] + m_R * m_prevY[0];
+                    m_prevX[0] = x;
+                    m_prevY[0] = y;
                     shaped[i] = y;
                 }
             }

@@ -47,6 +47,7 @@ namespace zlgui {
         kDynamicExtraPanel,
         kMatchPanel,
         kMatchDrawing,
+        kSaturationPanel,
         kPanelSettingNum
     };
 
@@ -58,7 +59,8 @@ namespace zlgui {
         juce::Identifier("analyzer_panel"),
         juce::Identifier("dynamic_extra_panel"),
         juce::Identifier("match_panel"),
-        juce::Identifier("match_drawing")
+        juce::Identifier("match_drawing"),
+        juce::Identifier("saturation_panel")
     };
 
     inline juce::Identifier kSoloIdentifier("solo_whole_idx");

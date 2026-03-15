@@ -15,6 +15,7 @@ namespace zlpanel {
         p_ref_(p), base_(base),
         left_control_panel_(p, base, tooltip_helper),
         right_control_panel_(p, base, tooltip_helper),
+        saturation_control_panel_(p, base, tooltip_helper),
         side_loudness_display_panel_(p, base),
         match_control_panel_(p, base, tooltip_helper) {
         addAndMakeVisible(mouse_event_eater_);
@@ -24,6 +25,9 @@ namespace zlpanel {
 
         right_control_panel_.setBufferedToImage(true);
         addChildComponent(right_control_panel_);
+
+        saturation_control_panel_.setBufferedToImage(true);
+        addChildComponent(saturation_control_panel_);
 
         addChildComponent(side_loudness_display_panel_);
 
@@ -40,7 +44,7 @@ namespace zlpanel {
     }
 
     int ControlPanel::getIdealWidth() const {
-        return left_control_panel_.getIdealWidth() + right_control_panel_.getIdealWidth();
+        return left_control_panel_.getIdealWidth() + right_control_panel_.getIdealWidth() + saturation_control_panel_.getIdealWidth();
     }
 
     int ControlPanel::getIdealHeight() const {
@@ -65,20 +69,25 @@ namespace zlpanel {
         mouse_center_bound_ = center_bound_.reduced(padding);
         mouse_full_bound_ = bound.reduced(padding);
         left_bound_ = bound.removeFromLeft(left_width);
-        right_control_panel_.setBounds(bound);
 
+        // Dynamically assign bounds based on what is active
+        auto dyn_bound = bound;
+        right_control_panel_.setBounds(dyn_bound.removeFromLeft(right_control_panel_.getIdealWidth()));
+        saturation_control_panel_.setBounds(dyn_bound.removeFromLeft(saturation_control_panel_.getIdealWidth()));
+
+        auto dynamic_bound = bound;
         const auto button_height = getButtonSize(font_size);
         const auto slider_height = getSliderHeight(font_size);
         const auto slider_width = getSliderWidth(font_size);
-        bound.reduce(padding + padding / 2, padding);
-        bound.removeFromTop(button_height);
-        const auto h_padding = (bound.getHeight() - 2 * slider_height) / 4;
-        bound = bound.removeFromLeft(slider_width);
-        bound.removeFromBottom(3 * h_padding + slider_height);
-        side_loudness_display_panel_.setBounds(bound.removeFromBottom(slider_height / 4));
+        dynamic_bound.reduce(padding + padding / 2, padding);
+        dynamic_bound.removeFromTop(button_height);
+        const auto h_padding = (dynamic_bound.getHeight() - 2 * slider_height) / 4;
+        dynamic_bound = dynamic_bound.removeFromLeft(slider_width);
+        dynamic_bound.removeFromBottom(3 * h_padding + slider_height);
+        side_loudness_display_panel_.setBounds(dynamic_bound.removeFromBottom(slider_height / 4));
 
-        if (dynamic_on_ptr_ != nullptr) {
-            changeLeftRightBound(c_dynamic_on_);
+        if (dynamic_on_ptr_ != nullptr && saturation_on_ptr_ != nullptr) {
+            changeLeftRightBound(c_dynamic_on_, c_saturation_on_);
         }
     }
 
@@ -87,16 +96,23 @@ namespace zlpanel {
     }
 
     void ControlPanel::repaintCallBackSlow() {
-        if (dynamic_on_ptr_ != nullptr) {
+        if (dynamic_on_ptr_ != nullptr && saturation_on_ptr_ != nullptr) {
             const auto dynamic_on = dynamic_on_ptr_->load(std::memory_order::relaxed) > .5f;
-            if (dynamic_on != c_dynamic_on_) {
+            const auto saturation_on = saturation_on_ptr_->load(std::memory_order::relaxed) > .5f;
+            if (dynamic_on != c_dynamic_on_ || saturation_on != c_saturation_on_) {
                 c_dynamic_on_ = dynamic_on;
-                changeLeftRightBound(c_dynamic_on_);
+                c_saturation_on_ = saturation_on;
+                changeLeftRightBound(c_dynamic_on_, c_saturation_on_);
                 left_control_panel_.turnOnOffDynamic(c_dynamic_on_);
             }
             left_control_panel_.repaintCallBackSlow();
-            right_control_panel_.repaintCallBackSlow();
-            side_loudness_display_panel_.repaintCallBackSlow();
+            if (c_dynamic_on_) {
+                right_control_panel_.repaintCallBackSlow();
+                side_loudness_display_panel_.repaintCallBackSlow();
+            }
+            if (c_saturation_on_) {
+                saturation_control_panel_.repaintCallBackSlow();
+            }
         }
     }
 
@@ -104,15 +120,19 @@ namespace zlpanel {
         if (base_.getSelectedBand() < zlp::kBandNum) {
             const auto band_s = std::to_string(base_.getSelectedBand());
             dynamic_on_ptr_ = p_ref_.parameters_.getRawParameterValue(zlp::PDynamicON::kID + band_s);
-            changeLeftRightBound(dynamic_on_ptr_->load(std::memory_order::relaxed) > .5f);
+            saturation_on_ptr_ = p_ref_.parameters_.getRawParameterValue(zlp::PSatON::kID + band_s);
+            changeLeftRightBound(dynamic_on_ptr_->load(std::memory_order::relaxed) > .5f, saturation_on_ptr_->load(std::memory_order::relaxed) > .5f);
             left_control_panel_.updateBand();
             right_control_panel_.updateBand();
+            saturation_control_panel_.updateBand();
             side_loudness_display_panel_.updateBand();
             left_control_panel_.setVisible(true);
         } else {
             dynamic_on_ptr_ = nullptr;
+            saturation_on_ptr_ = nullptr;
             left_control_panel_.setVisible(false);
             right_control_panel_.setVisible(false);
+            saturation_control_panel_.setVisible(false);
             side_loudness_display_panel_.setVisible(false);
         }
         base_.setPanelProperty(zlgui::PanelSettingIdx::kDynamicExtraPanel, 0.0);
@@ -125,12 +145,31 @@ namespace zlpanel {
         right_control_panel_.updateFreqMax(freq_max);
     }
 
-    void ControlPanel::changeLeftRightBound(const bool dynamic_on) {
-        mouse_event_eater_.setBounds(dynamic_on ? mouse_full_bound_ : mouse_center_bound_);
-        left_control_panel_.setBounds(dynamic_on ? left_bound_ : center_bound_);
+    void ControlPanel::changeLeftRightBound(const bool dynamic_on, const bool saturation_on) {
+        const bool expand = dynamic_on || saturation_on;
+        mouse_event_eater_.setBounds(expand ? mouse_full_bound_ : mouse_center_bound_);
+        left_control_panel_.setBounds(expand ? left_bound_ : center_bound_);
+
         right_control_panel_.setVisible(dynamic_on);
+        saturation_control_panel_.setVisible(saturation_on);
+
         if (!dynamic_on) {
             base_.setPanelProperty(zlgui::PanelSettingIdx::kDynamicExtraPanel, 0.0);
+        }
+
+        // Rearrange layout based on what is active to compress space nicely
+        auto bound = getLocalBounds();
+        const auto font_size = base_.getFontSize();
+        const auto padding = getPaddingSize(font_size);
+        bound.reduce(padding + padding / 2, padding);
+        auto left_width = left_control_panel_.getIdealWidth();
+        bound.removeFromLeft(left_width);
+
+        if (dynamic_on) {
+            right_control_panel_.setBounds(bound.removeFromLeft(right_control_panel_.getIdealWidth()));
+        }
+        if (saturation_on) {
+            saturation_control_panel_.setBounds(bound.removeFromLeft(saturation_control_panel_.getIdealWidth()));
         }
     }
 
